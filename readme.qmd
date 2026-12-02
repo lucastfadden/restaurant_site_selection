@@ -1,0 +1,497 @@
+---
+title: "Where Should a Restaurant Open Next?"
+author: "Lucas"
+format: gfm
+execute:
+  warning: false
+---
+
+## The Problem
+
+Opening a restaurant is risky, and location is one of the biggest decisions an owner makes. Choose a neighborhood with poor characteristics (too much competition or high costs), and even a good restaurant can fail. In the data this project examines (Philadelphia-area Yelp data), about a third of all listed restaurants have closed.
+
+With this project, I'm seeking to answer two questions: First, what makes restaurants close, and how much do price, cuisine, ratings, competition and neighborhood characteristics matter? Second, using those findings, where should a new restaurant open? I answer the second question for a Mexican restaurant in the Philadelphia metro area, but the approach works for any cuisine.
+
+## The Data
+
+This project combines two data sources.
+
+- Yelp Open Dataset: This is Yelp's free dataset for educational use, covering about 150,000 businesses across 11 metro areas. I use the business file, which lists each business's location, star rating, review count, category tags, price level, and whether it is still open. The data can be downloaded at yelp.com/dataset; the business file should be placed in the `data/` folder.
+- U.S. Census American Community Survey (2022 5-year estimates): This data includes population, median household income, median age and median rent for every ZIP code, downloaded through the Census API. Running the code requires a free API key from api.census.gov/data/key_signup.html, saved as `data/census_key.txt`.
+
+The data files and API key are not included in this repository, because of the files' size and Yelp's terms of use.
+
+## Step 1: Choosing a City
+
+I'll start by loading the business file from the Yelp Open Dataset. To give you a little info about the data: it contains about 150,000 businesses across 11 metro areas in the US and Canada, stored in JSON format, with one business per line. Each business has its name, address, location, star rating, number of reviews, whether it is still open, its category tags and attributes like price level.
+
+```{python}
+import pandas as pd
+
+biz = pd.read_json("data/yelp_academic_dataset_business.json", lines=True)
+biz.shape
+```
+
+This project focuses on restaurants, so I'll get rid of the other businesses. 
+
+```{python}
+rest = biz[biz["categories"].str.contains("Restaurants", na=False)].copy()
+rest.shape
+```
+
+I'll have to narrow this project down to a smaller area because the current dataset of the U.S and Canada is too large. I'll count restaurants by state and the share that have closed. Then, I'll pick an area. 
+
+```{python}
+summary = (
+    rest.groupby("state")
+        .agg(n_restaurants=("business_id", "count"),
+             share_closed=("is_open", lambda x: 1 - x.mean()))
+        .sort_values("n_restaurants", ascending=False)
+)
+summary.head(10)
+```
+
+PA seems like it could be a good fit for this project.
+
+## Step 2: Cleaning the Data
+
+Since the Philadelphia metro area is the most data-rich market in this Yelp dataset, let's go with that. It spans Pennsylvania, New Jersey and Delaware.
+
+```{python}
+phl = rest[rest["state"].isin(["PA", "NJ", "DE"])].copy()
+phl.shape
+```
+
+Let's see what cities are included in the area. 
+
+```{python}
+phl["city"].value_counts().head(15)
+```
+
+Philadelphia takes up a ton of the restaurants - city names may be too broad for comparing locations. ZIP codes will split the areas better, so I'll go with that.
+
+I'll check that the ZIP codes are proper length before I use them (should be 5 characters long).
+
+```{python}
+phl["postal_code"].astype(str).str.len().value_counts()
+```
+
+Every ZIP is 5 characters except one restaurant with no ZIP. Since a restaurant without a ZIP can't be placed in any location analysis, I drop it. Then, I save the clean ZIPs in a new `zip` column used for the rest of the project.
+
+```{python}
+phl = phl[phl["postal_code"].astype(str).str.len() == 5].copy()
+phl["zip"] = phl["postal_code"].astype(str)
+```
+
+Next, I need a way of easily knowing if a restaurant is closed. I'll create a `closed` column, where 1 means the restaurant has closed.
+
+```{python}
+phl["closed"] = 1 - phl["is_open"]
+```
+
+Done.
+
+For the project, I want to know the cuisine-type of each restaurant so I can investigate the differences between them. That information is likely in the "categories" column in the Philly restaurant dataset.
+
+```{python}
+phl["categories"].head()
+```
+
+Issue: Yelp has no dedicated cuisine column. Each restaurant's cuisine is buried among other tags in a single text string. I need to split this string into a list of separate tags so that cuisines are identifiable. 
+
+```{python}
+phl["cat_list"] = phl["categories"].str.split(", ")
+phl["cat_list"].explode().value_counts().head(30)
+```
+
+Each restaurant needs a cuisine, so I'll create a list of cuisines that can match to restaurants. To make this, I started with the most common food-related tags, then checked which tags were most common among restaurants still labeled "Other" and added the missing cuisines.
+
+```{python}
+cuisines = ["Pizza", "Cheesesteaks", "Mexican", "Chinese", "Japanese", "Sushi Bars",
+            "Italian", "French", "Thai", "Indian", "Vietnamese", "Korean",
+            "Asian Fusion", "Mediterranean", "Middle Eastern", "Greek",
+            "Caribbean", "Latin American", "Soul Food", "Halal",
+            "Steakhouses", "Burgers", "Hot Dogs", "Chicken Wings", "Barbeque",
+            "Seafood", "Sandwiches", "Delis", "Breakfast & Brunch", "Diners",
+            "Salad", "Vegan", "Vegetarian",
+            "Bakeries", "Donuts", "Desserts", "Ice Cream & Frozen Yogurt",
+            "Cafes", "Coffee & Tea", "Juice Bars & Smoothies",
+            "Food Trucks", "Food Stands",
+            "American (Traditional)", "American (New)", "Fast Food",
+            "Pubs", "Sports Bars", "Bars"]
+
+def main_cuisine(cats):
+    for c in cuisines:
+        if c in cats:
+            return c
+    return "Other"
+
+phl["cuisine"] = phl["cat_list"].apply(main_cuisine)
+phl["cuisine"].value_counts()
+```
+
+However, the detailed cuisine list above leaves some categories too small to compare effectively (like donuts or juice bars). I'll combine similar categories into broader groups so each group has enough restaurants.
+
+```{python}
+groups = {
+    "Sushi Bars": "Japanese",
+    "Bakeries": "Bakery & Desserts", "Donuts": "Bakery & Desserts",
+    "Desserts": "Bakery & Desserts", "Ice Cream & Frozen Yogurt": "Bakery & Desserts",
+    "Cafes": "Cafe", "Coffee & Tea": "Cafe", "Juice Bars & Smoothies": "Cafe",
+    "Vegan": "Vegan & Vegetarian", "Vegetarian": "Vegan & Vegetarian",
+    "Food Trucks": "Food Trucks & Stands", "Food Stands": "Food Trucks & Stands",
+    "Pubs": "Bars & Pubs", "Sports Bars": "Bars & Pubs", "Bars": "Bars & Pubs",
+    "Middle Eastern": "Mediterranean", "Greek": "Mediterranean",
+}
+
+phl["cuisine_group"] = phl["cuisine"].replace(groups)
+phl["cuisine_group"].value_counts()
+```
+
+Next, I want to pull the price level out of the attributes column; it's stored inside a dictionary. The priciness of a restaurant will be useful information when exploring why a restaurant closes. 
+
+```{python}
+def get_price(attrs):
+    if isinstance(attrs, dict):
+        return attrs.get("RestaurantsPriceRange2")
+    return None
+
+phl["price"] = pd.to_numeric(phl["attributes"].apply(get_price), errors="coerce")
+phl["price"].value_counts(dropna=False)
+```
+
+I'll combine the two most expensive tiers, since there are only 59 "$$$$" restaurants, and label missing prices as "Unknown."
+
+```{python}
+price_labels = {1: "$", 2: "$$", 3: "$$$+", 4: "$$$+"}
+phl["price_label"] = phl["price"].map(price_labels).fillna("Unknown")
+phl["price_label"].value_counts()
+```
+
+Now we have some useful data to run analysis on!
+
+## Step 3: What Makes Restaurants Close?
+
+What's the overall share of Philadelphia-area restaurants that have closed?
+
+```{python}
+phl["closed"].mean()
+```
+
+About 34% of the 16,942 restaurants have closed. 
+
+Now, let's investigate closure rate by price level:
+
+```{python}
+(phl.groupby("price_label")["closed"]
+    .agg(["mean", "count"])
+    .sort_values("mean", ascending=False))
+```
+
+Closure risk rises with price: half of $$$+ restaurants have closed, compared to 31% of $ restaurants.
+
+Now let's see closure rate by cuisine, only for groups with at least 100 restaurants (so small groups don't give misleading results)
+
+```{python}
+by_cuisine = (
+    phl.groupby("cuisine_group")["closed"]
+       .agg(["mean", "count"])
+       .query("count >= 100")
+       .sort_values("mean")
+)
+by_cuisine
+```
+
+Closure rates range from 19% for chicken wings to 60% for French restaurants.
+
+Let's visualize these results. 
+
+```{python}
+by_cuisine["mean"].plot.barh(figsize=(8, 8), title="Share of restaurants closed, by cuisine")
+```
+
+Now, I'll explore closure rate by star rating:
+
+```{python}
+(phl.groupby("stars")["closed"]
+    .agg(["mean", "count"]))
+```
+
+Closures peak among mid-starred restaurants (41% at 3.0 stars) and are lower at both ends, suggesting that being mediocre is riskier than being either excellent or cheap and convenient.
+
+What about closure rate by number of reviews, grouped into ranges?
+
+```{python}
+phl["review_bucket"] = pd.cut(phl["review_count"],
+                              bins=[0, 25, 100, 250, 10000],
+                              labels=["5–25", "26–100", "101–250", "250+"])
+
+phl.groupby("review_bucket", observed=True)["closed"].agg(["mean", "count"])
+```
+
+
+Closure rates fall steadily with increased review count, from 41% (5–25 reviews) to 17% (250+), though it's important to note that closed restaurants also stop collecting reviews. 
+
+Looking at all of the results in this "What Makes Restaurants Close?" section, the safest restaurant is cheap, convenient and well-liked; the riskiest is pricey, sit-down and average. 
+
+## Step 4: Measuring Competition
+
+Now, I want to take a look at how competition affects restaurants. 
+
+I'll start by summarizing each ZIP code: how many restaurants it has, what share closed, and their average rating. I'll only keep ZIPs with at least 20 restaurants so the rates are reliable.
+
+```{python}
+zip_stats = (
+    phl.groupby("zip")
+       .agg(n_restaurants=("business_id", "count"),
+            share_closed=("closed", "mean"),
+            avg_stars=("stars", "mean"))
+       .query("n_restaurants >= 20")
+       .sort_values("n_restaurants", ascending=False)
+)
+zip_stats.head(10)
+```
+
+For each restaurant, I want to see how many other restaurants of the same cuisine are in its ZIP code. I can do this by attaching each group's count to every restaurant in that group.
+
+```{python}
+phl["same_cuisine_in_zip"] = (
+    phl.groupby(["zip", "cuisine_group"])["business_id"].transform("count") - 1
+)
+phl[["name", "zip", "cuisine_group", "same_cuisine_in_zip"]].head(10)
+```
+
+What are the most crowded ZIP and cuisine combinations?
+
+```{python}
+(phl.groupby(["zip", "cuisine_group"])
+    .size()
+    .sort_values(ascending=False)
+    .head(10))
+```
+
+Chinese, by a lot. 
+
+Now I want to see if there's a relationship between a restaurant's same-cuisine competitors and closure rate.
+
+```{python}
+phl["competition"] = pd.cut(phl["same_cuisine_in_zip"],
+                            bins=[-1, 0, 2, 5, 10, 1000],
+                            labels=["0", "1–2", "3–5", "6–10", "11+"])
+
+phl.groupby("competition", observed=True)["closed"].agg(["mean", "count"])
+```
+
+Based on these results, competition matters only at saturation: closure rates stay near 32% with up to 10 same-cuisine rivals in a ZIP, then rise to 38% at 11+. 
+
+Which cuisines face the most competition by average number of same-cuisine competitors in their zip?
+
+```{python}
+(phl.groupby("cuisine_group")["same_cuisine_in_zip"]
+    .mean()
+    .sort_values(ascending=False)
+    .head(15))
+```
+
+Chinese and pizza average 17 other same-cuisine restaurants in their ZIP.
+
+My analysis on competition shows that restaurants in saturated same-cuisine areas are at higher risk of closure. However, the previous section showed that cheap, popular cuisines like Chinese and pizza, which are also the most saturated, are among the safest from closure. These factors overlap, so to isolate competition's effect, I compare restaurants of the same cuisine.
+
+This is the closure rate by competition level, within each of the largest cuisines.
+
+```{python}
+top = ["Pizza", "Chinese", "Sandwiches", "Burgers", "Mexican", "Italian"]
+
+(phl[phl["cuisine_group"].isin(top)]
+    .pivot_table(index="cuisine_group", columns="competition",
+                 values="closed", aggfunc="mean", observed=True)
+    .round(2))
+```
+
+Within the same cuisine, competition still has a strong effect. Closure rates rise from 7–14% with no same-cuisine rivals to 31–42% with 11 or more for pizza, Chinese, sandwiches and Mexican. Competition is a real driver of restaurant closure, though part of the effect may come from crowded urban ZIPs having higher rents and more turnover.
+
+## Step 5: Adding Demographics
+
+I now want to take a look at the demand side of things: how many people live in each ZIP and what they can spend? This way, I can judge whether a location can support a new restaurant. 
+
+I can also pull data on an area's living costs to see if that plays a factor. 
+
+I'll use the Census Bureau's American Community Survey to get population, income, age and rent for every ZIP code. I'll keep ZIP codes as text so leading zeros aren't lost.
+
+```{python}
+census_key = open("data/census_key.txt").read().strip()
+
+url = ("https://api.census.gov/data/2022/acs/acs5"
+       "?get=B01003_001E,B19013_001E,B01002_001E,B25064_001E"
+       "&for=zip%20code%20tabulation%20area:*"
+       f"&key={census_key}")
+
+raw = pd.read_json(url, dtype=False)
+raw.head()
+```
+
+The Census doesn't return readable column names. The first row of the data holds codes that represent variables: B01003_001E (total population), B19013_001E (median household income), B01002_001E (median age) and B25064_001E (median rent). I'll drop that row and rename each column with a readable name, per the codes.
+
+```{python}
+census = raw[1:].copy()
+census.columns = ["population", "median_income", "median_age", "median_rent", "zip"]
+census.head()
+```
+
+I need to convert numbers that are stored as text back to numbers. Also I need to change some of the values: the Census uses codes (like -666666666) for missing values. I'll convert those to missing values. 
+
+```{python}
+for col in ["population", "median_income", "median_age", "median_rent"]:
+    census[col] = pd.to_numeric(census[col], errors="coerce")
+    census.loc[census[col] < 0, col] = None
+
+census.describe()
+```
+
+I'll merge zip_stats from the "Measuring Competition" section with this census data so we have complete zip-level data in one table. This will be useful for scoring locations at the end of the project.
+
+```{python}
+zip_demo = zip_stats.reset_index().merge(census, on="zip", how="left")
+zip_demo["rest_per_1k"] = zip_demo["n_restaurants"] / zip_demo["population"] * 1000
+zip_demo.head(10)
+```
+
+Check how many ZIPs didn't match the census data.
+
+```{python}
+zip_demo["population"].isna().sum()
+```
+
+2 zips didn't match the census data, that's fine. 
+
+Now, I want to find out whether a neighborhood's wealth affects restaurant survival. I'll attach each ZIP's census data to every restaurant in that ZIP, then split the restaurants into four equal-sized groups by their neighborhood's median income. Then, I'll compare closure rates across this group. 
+
+```{python}
+phl_demo = phl.merge(census, on="zip", how="left")
+
+phl_demo["income_group"] = pd.qcut(phl_demo["median_income"], 4,
+                                   labels=["Low", "Lower-mid", "Upper-mid", "High"])
+phl_demo.groupby("income_group", observed=True)["closed"].agg(["mean", "count"])
+```
+
+Interesting; restaurants in richer neighborhoods are slightly more likely to close.
+
+I'll do the same comparison for rent levels.
+
+```{python}
+phl_demo["rent_group"] = pd.qcut(phl_demo["median_rent"], 4,
+                                 labels=["Low", "Lower-mid", "Upper-mid", "High"])
+phl_demo.groupby("rent_group", observed=True)["closed"].agg(["mean", "count"])
+```
+
+Similar results. Higher rent is associated with higher closure rates. 
+
+## Step 6: Scoring Locations
+
+Using the data I have collected so far, I want to recommend where a new restaurant should open. Because the best location depends on what is being opened, I score ZIP codes for one restaurant concept at a time, starting with Mexican food, which has plenty of restaurants to learn from and a below-average closure rate.
+
+I score each ZIP on four factors, each based on an earlier finding. Demand is measured by population, since more residents means more potential customers. Competition is measured by the number of open restaurants of the same cuisine per 10,000 residents, since same-cuisine competition raised closure rates in Step 4. Risk is measured by the share of the ZIP's restaurants that have closed, since some areas are tougher for any restaurant. Cost is measured by median rent, since higher-rent ZIPs had higher closure rates in Step 5. I took ZIPs that are already saturated out of contention (having 11 or more open restaurants of the same cuisine) since closures jumped at that level.
+
+To combine the factors fairly, I convert each into a percentile rank from 0 to 1, where higher is always better, and average the four. This puts all factors on the same scale, so no single one dominates just because its numbers are larger. The highest-scoring ZIPs are the strongest candidates for a new location.
+
+Remember, this code can score locations for any concept of restaurant. For this run-through, we'll do Mexican. 
+
+```{python}
+concept = "Mexican"
+```
+
+I need to create the competition measurement for the location's score. I'll count the concept's currently open restaurants in each ZIP. Only open restaurants count as competition, since closed ones are no longer competing for customers.
+
+```{python}
+concept_open = (
+    phl[(phl["cuisine_group"] == concept) & (phl["closed"] == 0)]
+       .groupby("zip")
+       .size()
+       .reset_index(name="concept_open")
+)
+concept_open.head()
+```
+
+I need one table that holds everything used to score each ZIP. I add each ZIP's count of open Mexican restaurants to the ZIP table (via a merge), which already has its population, income, rent and closure rate, and fill in 0 for ZIPs with no Mexican restaurants. I then remove ZIPs with fewer than 5,000 residents as those can be considered "special cases." Finally, I divide each count by population to get Mexican restaurants per 10,000 residents, so large and small ZIPs can be compared fairly.
+
+```{python}
+score = zip_demo.merge(concept_open, on="zip", how="left")
+score["concept_open"] = score["concept_open"].fillna(0)
+score = score[score["population"] >= 5000].copy()
+score["concept_per_10k"] = score["concept_open"] / score["population"] * 10000
+score.shape
+```
+
+I remove saturated ZIPs, where the concept already has 11 or more open restaurants, since Step 4 showed that closures jump at that level. These ZIPs are not in contention.
+
+```{python}
+score = score[score["concept_open"] < 11].copy()
+score.shape
+```
+
+Ok, now let's create my percentile scoring system. I convert each factor into a percentile rank from 0 to 1, where higher is always better. For competition, risk, and cost, lower raw values are better, so the fix is to subtract the rank from 1.
+
+```{python}
+score["demand_score"] = score["population"].rank(pct=True)
+score["competition_score"] = 1 - score["concept_per_10k"].rank(pct=True)
+score["risk_score"] = 1 - score["share_closed"].rank(pct=True)
+score["cost_score"] = 1 - score["median_rent"].rank(pct=True)
+```
+
+I average the four scores into one total, weighting each factor equally.
+
+```{python}
+parts = ["demand_score", "competition_score", "risk_score", "cost_score"]
+score["total_score"] = score[parts].mean(axis=1)
+```
+
+Here are the top 10 ZIPs for a new restaurant of the chosen concept:
+
+```{python}
+top10 = score.sort_values("total_score", ascending=False).head(10)
+top10[["zip", "total_score", "population", "concept_open",
+       "share_closed", "median_rent", "median_income"]]
+```
+
+## Step 7: Recommendation
+
+Let's visualize the recommendations by showing where the top ZIPs sit within the metro area. Yelp doesn't give ZIP boundaries, but every restaurant has coordinates, so I'll place each ZIP at the average location of its restaurants. The gray dots are all restaurants in the data, which outline the metro, and the red dots are the top 10 ZIPs.
+
+```{python}
+import matplotlib.pyplot as plt
+
+zip_centers = phl.groupby("zip")[["latitude", "longitude"]].mean()
+top_centers = zip_centers.loc[top10["zip"]]
+
+fig, ax = plt.subplots(figsize=(8, 8))
+ax.scatter(phl["longitude"], phl["latitude"], s=1, color="lightgray")
+ax.scatter(top_centers["longitude"], top_centers["latitude"], s=80, color="red")
+for z, row in top_centers.iterrows():
+    ax.annotate(z, (row["longitude"], row["latitude"]),
+                xytext=(5, 5), textcoords="offset points")
+ax.set_title(f"Top 10 ZIPs for a new {concept} restaurant")
+ax.set_axis_off()
+plt.show()
+```
+
+### Where to open
+
+The strongest locations for a new Mexican restaurant are large, lower-rent residential neighborhoods outside Center City. The top pick, 19139 in West Philadelphia, has over 46,000 residents, no open Mexican restaurants, and a restaurant closure rate of just 15%. It is followed by 19124, with nearly 73,000 residents and only one Mexican restaurant, and 19140, which has the lowest closure rate in the top 10 at 9%.
+
+These ZIPs score well because they combine large populations with little Mexican competition, low rents and lower-than-average closure rates. However, because the score rewards low rent but does not account for income, most top picks are lower-income areas. Given that inexpensive restaurants survived best in this analysis, these locations suit an affordable, takeout-friendly Mexican concept rather than an upscale one. An area with no Mexican restaurants could also signal low demand for Mexican food specifically, so on-the-ground research would be needed before committing.
+
+### What makes restaurants close
+
+Across the Philadelphia area, restaurants were most likely to close when they were expensive, sit-down, middling in quality, located in high-rent areas, or surrounded by many restaurants of the same cuisine. The most resilient restaurants were cheap, convenient and well-liked.
+
+### Limitations
+
+- Yelp is a sample. The dataset doesn't include every restaurant in the metro, so competitor counts are likely undercounts.
+- Closure is a snapshot. `is_open` shows whether a restaurant was open when the data was collected, not when it closed, so older restaurants have had more time to close.
+- There is no revenue data. Population and closure rates stand in for demand and risk, but they don't measure how much money a restaurant would make.
+- Residents aren't the only customers. Census population counts people who live in a ZIP, not commuters or visitors, which undervalues busy commercial areas.
+- The weights are a judgment call. All four factors are weighted equally. A real business might weight them differently based on its own priorities, which could change the rankings.
+
+### Next steps
+
+With more time, this analysis could add foot-traffic data to capture workers and visitors, include income in the location score, use distances between restaurants instead of ZIP codes to measure competition more precisely, and compare the recommended ZIPs across other cuisines by changing the `concept` variable.
