@@ -79,18 +79,7 @@ summary = (
 summary.head(10)
 ```
 
-<div>
-<style scoped>
-    .dataframe tbody tr th:only-of-type {
-        vertical-align: middle;
-    }
-&#10;    .dataframe tbody tr th {
-        vertical-align: top;
-    }
-&#10;    .dataframe thead th {
-        text-align: right;
-    }
-</style>
+
 
 |       | n_restaurants | share_closed |
 |-------|---------------|--------------|
@@ -403,7 +392,7 @@ phl["price"].value_counts(dropna=False)
     4.0      66
     Name: count, dtype: int64
 
-I’ll combine the two most expensive tiers, since there are only 59
+I’ll combine the two most expensive tiers, since there are only 66
 “\$\$\$\$” restaurants, and label missing prices as “Unknown.”
 
 ``` python
