@@ -95,7 +95,6 @@ summary.head(10)
 | AB    | 2410          | 0.280498     |
 | NV    | 1673          | 0.357442     |
 
-</div>
 
 PA seems like it could be a good fit for this project.
 
@@ -431,18 +430,6 @@ Now, let’s investigate closure rate by price level:
     .sort_values("mean", ascending=False))
 ```
 
-<div>
-<style scoped>
-    .dataframe tbody tr th:only-of-type {
-        vertical-align: middle;
-    }
-&#10;    .dataframe tbody tr th {
-        vertical-align: top;
-    }
-&#10;    .dataframe thead th {
-        text-align: right;
-    }
-</style>
 
 |             | mean     | count |
 |-------------|----------|-------|
@@ -452,7 +439,6 @@ Now, let’s investigate closure rate by price level:
 | \$          | 0.306271 | 6171  |
 | Unknown     | 0.208885 | 2566  |
 
-</div>
 
 Closure risk rises with price: half of \$\$\$+ restaurants have closed,
 compared to 31% of \$ restaurants.
@@ -470,18 +456,6 @@ by_cuisine = (
 by_cuisine
 ```
 
-<div>
-<style scoped>
-    .dataframe tbody tr th:only-of-type {
-        vertical-align: middle;
-    }
-&#10;    .dataframe tbody tr th {
-        vertical-align: top;
-    }
-&#10;    .dataframe thead th {
-        text-align: right;
-    }
-</style>
 
 |                        | mean     | count |
 |------------------------|----------|-------|
@@ -518,7 +492,6 @@ by_cuisine
 | Diners                 | 0.545455 | 198   |
 | French                 | 0.601266 | 158   |
 
-</div>
 
 Closure rates range from 19% for chicken wings to 60% for French
 restaurants.
@@ -538,18 +511,6 @@ Now, I’ll explore closure rate by star rating:
     .agg(["mean", "count"]))
 ```
 
-<div>
-<style scoped>
-    .dataframe tbody tr th:only-of-type {
-        vertical-align: middle;
-    }
-&#10;    .dataframe tbody tr th {
-        vertical-align: top;
-    }
-&#10;    .dataframe thead th {
-        text-align: right;
-    }
-</style>
 
 |       | mean     | count |
 |-------|----------|-------|
@@ -564,7 +525,6 @@ Now, I’ll explore closure rate by star rating:
 | 4.5   | 0.277404 | 2527  |
 | 5.0   | 0.259681 | 439   |
 
-</div>
 
 Closures peak among mid-starred restaurants (41% at 3.0 stars) and are
 lower at both ends, suggesting that being mediocre is riskier than being
@@ -580,18 +540,6 @@ phl["review_bucket"] = pd.cut(phl["review_count"],
 phl.groupby("review_bucket", observed=True)["closed"].agg(["mean", "count"])
 ```
 
-<div>
-<style scoped>
-    .dataframe tbody tr th:only-of-type {
-        vertical-align: middle;
-    }
-&#10;    .dataframe tbody tr th {
-        vertical-align: top;
-    }
-&#10;    .dataframe thead th {
-        text-align: right;
-    }
-</style>
 
 |               | mean     | count |
 |---------------|----------|-------|
@@ -601,7 +549,6 @@ phl.groupby("review_bucket", observed=True)["closed"].agg(["mean", "count"])
 | 101–250       | 0.237158 | 2336  |
 | 250+          | 0.171011 | 959   |
 
-</div>
 
 Closure rates fall steadily with increased review count, from 41% (5–25
 reviews) to 17% (250+), though it’s important to note that closed
@@ -631,18 +578,6 @@ zip_stats = (
 zip_stats.head(10)
 ```
 
-<div>
-<style scoped>
-    .dataframe tbody tr th:only-of-type {
-        vertical-align: middle;
-    }
-&#10;    .dataframe tbody tr th {
-        vertical-align: top;
-    }
-&#10;    .dataframe thead th {
-        text-align: right;
-    }
-</style>
 
 |       | n_restaurants | share_closed | avg_stars |
 |-------|---------------|--------------|-----------|
@@ -658,7 +593,6 @@ zip_stats.head(10)
 | 19406 | 192           | 0.395833     | 3.239583  |
 | 19130 | 175           | 0.400000     | 3.702857  |
 
-</div>
 
 For each restaurant, I want to see how many other restaurants of the
 same cuisine are in its ZIP code. I can do this by attaching each
@@ -670,19 +604,6 @@ phl["same_cuisine_in_zip"] = (
 )
 phl[["name", "zip", "cuisine_group", "same_cuisine_in_zip"]].head(10)
 ```
-
-<div>
-<style scoped>
-    .dataframe tbody tr th:only-of-type {
-        vertical-align: middle;
-    }
-&#10;    .dataframe tbody tr th {
-        vertical-align: top;
-    }
-&#10;    .dataframe thead th {
-        text-align: right;
-    }
-</style>
 
 |  | name | zip | cuisine_group | same_cuisine_in_zip |
 |----|----|----|----|----|
@@ -697,7 +618,6 @@ phl[["name", "zip", "cuisine_group", "same_cuisine_in_zip"]].head(10)
 | 49 | Core de Roma | 19004 | Italian | 4 |
 | 64 | Doc Magrogan's Oyster House - West Chester | 19380 | Seafood | 3 |
 
-</div>
 
 What are the most crowded ZIP and cuisine combinations?
 
@@ -734,18 +654,6 @@ phl["competition"] = pd.cut(phl["same_cuisine_in_zip"],
 phl.groupby("competition", observed=True)["closed"].agg(["mean", "count"])
 ```
 
-<div>
-<style scoped>
-    .dataframe tbody tr th:only-of-type {
-        vertical-align: middle;
-    }
-&#10;    .dataframe tbody tr th {
-        vertical-align: top;
-    }
-&#10;    .dataframe thead th {
-        text-align: right;
-    }
-</style>
 
 |             | mean     | count |
 |-------------|----------|-------|
@@ -756,7 +664,6 @@ phl.groupby("competition", observed=True)["closed"].agg(["mean", "count"])
 | 6–10        | 0.318789 | 3071  |
 | 11+         | 0.384663 | 4825  |
 
-</div>
 
 Based on these results, competition matters only at saturation: closure
 rates stay near 32% with up to 10 same-cuisine rivals in a ZIP, then
@@ -812,18 +719,6 @@ top = ["Pizza", "Chinese", "Sandwiches", "Burgers", "Mexican", "Italian"]
     .round(2))
 ```
 
-<div>
-<style scoped>
-    .dataframe tbody tr th:only-of-type {
-        vertical-align: middle;
-    }
-&#10;    .dataframe tbody tr th {
-        vertical-align: top;
-    }
-&#10;    .dataframe thead th {
-        text-align: right;
-    }
-</style>
 
 | competition   | 0    | 1–2  | 3–5  | 6–10 | 11+  |
 |---------------|------|------|------|------|------|
@@ -835,7 +730,6 @@ top = ["Pizza", "Chinese", "Sandwiches", "Burgers", "Mexican", "Italian"]
 | Pizza         | 0.07 | 0.15 | 0.20 | 0.22 | 0.31 |
 | Sandwiches    | 0.09 | 0.21 | 0.26 | 0.25 | 0.42 |
 
-</div>
 
 Within the same cuisine, competition still has a strong effect. Closure
 rates rise from 7–14% with no same-cuisine rivals to 31–42% with 11 or
@@ -868,18 +762,6 @@ raw = pd.read_json(url, dtype=False)
 raw.head()
 ```
 
-<div>
-<style scoped>
-    .dataframe tbody tr th:only-of-type {
-        vertical-align: middle;
-    }
-&#10;    .dataframe tbody tr th {
-        vertical-align: top;
-    }
-&#10;    .dataframe thead th {
-        text-align: right;
-    }
-</style>
 
 |     | 0           | 1           | 2           | 3           | 4                        |
 |-----|-------------|-------------|-------------|-------------|--------------------------|
@@ -889,7 +771,6 @@ raw.head()
 | 3   | 49075       | 17703       | 45.0        | 448         | 00603                    |
 | 4   | 5590        | 19603       | 46.2        | 394         | 00606                    |
 
-</div>
 
 The Census doesn’t return readable column names. The first row of the
 data holds codes that represent variables: B01003_001E (total
@@ -903,18 +784,6 @@ census.columns = ["population", "median_income", "median_age", "median_rent", "z
 census.head()
 ```
 
-<div>
-<style scoped>
-    .dataframe tbody tr th:only-of-type {
-        vertical-align: middle;
-    }
-&#10;    .dataframe tbody tr th {
-        vertical-align: top;
-    }
-&#10;    .dataframe thead th {
-        text-align: right;
-    }
-</style>
 
 |     | population | median_income | median_age | median_rent | zip   |
 |-----|------------|---------------|------------|-------------|-------|
@@ -924,7 +793,6 @@ census.head()
 | 4   | 5590       | 19603         | 46.2       | 394         | 00606 |
 | 5   | 25542      | 22796         | 44.4       | 524         | 00610 |
 
-</div>
 
 I need to convert numbers that are stored as text back to numbers. Also
 I need to change some of the values: the Census uses codes (like
@@ -938,18 +806,6 @@ for col in ["population", "median_income", "median_age", "median_rent"]:
 census.describe()
 ```
 
-<div>
-<style scoped>
-    .dataframe tbody tr th:only-of-type {
-        vertical-align: middle;
-    }
-&#10;    .dataframe tbody tr th {
-        vertical-align: top;
-    }
-&#10;    .dataframe thead th {
-        text-align: right;
-    }
-</style>
 
 |       | population    | median_income | median_age   | median_rent  |
 |-------|---------------|---------------|--------------|--------------|
@@ -962,7 +818,6 @@ census.describe()
 | 75%   | 13329.000000  | 85313.000000  | 48.100000    | 1281.000000  |
 | max   | 134008.000000 | 250001.000000 | 93.000000    | 3501.000000  |
 
-</div>
 
 I’ll merge zip_stats from the “Measuring Competition” section with this
 census data so we have complete zip-level data in one table. This will
@@ -974,18 +829,6 @@ zip_demo["rest_per_1k"] = zip_demo["n_restaurants"] / zip_demo["population"] * 1
 zip_demo.head(10)
 ```
 
-<div>
-<style scoped>
-    .dataframe tbody tr th:only-of-type {
-        vertical-align: middle;
-    }
-&#10;    .dataframe tbody tr th {
-        vertical-align: top;
-    }
-&#10;    .dataframe thead th {
-        text-align: right;
-    }
-</style>
 
 |  | zip | n_restaurants | share_closed | avg_stars | population | median_income | median_age | median_rent | rest_per_1k |
 |----|----|----|----|----|----|----|----|----|----|
@@ -1000,7 +843,6 @@ zip_demo.head(10)
 | 8 | 19406 | 192 | 0.395833 | 3.239583 | 28826.0 | 106952.0 | 36.2 | 1844.0 | 6.660654 |
 | 9 | 19130 | 175 | 0.400000 | 3.702857 | 30280.0 | 102279.0 | 33.8 | 1789.0 | 5.779392 |
 
-</div>
 
 Check how many ZIPs didn’t match the census data.
 
@@ -1026,18 +868,6 @@ phl_demo["income_group"] = pd.qcut(phl_demo["median_income"], 4,
 phl_demo.groupby("income_group", observed=True)["closed"].agg(["mean", "count"])
 ```
 
-<div>
-<style scoped>
-    .dataframe tbody tr th:only-of-type {
-        vertical-align: middle;
-    }
-&#10;    .dataframe tbody tr th {
-        vertical-align: top;
-    }
-&#10;    .dataframe thead th {
-        text-align: right;
-    }
-</style>
 
 |              | mean     | count |
 |--------------|----------|-------|
@@ -1047,7 +877,6 @@ phl_demo.groupby("income_group", observed=True)["closed"].agg(["mean", "count"])
 | Upper-mid    | 0.364264 | 4203  |
 | High         | 0.367961 | 4120  |
 
-</div>
 
 Interesting; restaurants in richer neighborhoods are slightly more
 likely to close.
@@ -1060,18 +889,6 @@ phl_demo["rent_group"] = pd.qcut(phl_demo["median_rent"], 4,
 phl_demo.groupby("rent_group", observed=True)["closed"].agg(["mean", "count"])
 ```
 
-<div>
-<style scoped>
-    .dataframe tbody tr th:only-of-type {
-        vertical-align: middle;
-    }
-&#10;    .dataframe tbody tr th {
-        vertical-align: top;
-    }
-&#10;    .dataframe thead th {
-        text-align: right;
-    }
-</style>
 
 |            | mean     | count |
 |------------|----------|-------|
@@ -1081,7 +898,6 @@ phl_demo.groupby("rent_group", observed=True)["closed"].agg(["mean", "count"])
 | Upper-mid  | 0.387247 | 4093  |
 | High       | 0.404358 | 4130  |
 
-</div>
 
 Similar results. Higher rent is associated with higher closure rates.
 
@@ -1132,18 +948,6 @@ concept_open = (
 concept_open.head()
 ```
 
-<div>
-<style scoped>
-    .dataframe tbody tr th:only-of-type {
-        vertical-align: middle;
-    }
-&#10;    .dataframe tbody tr th {
-        vertical-align: top;
-    }
-&#10;    .dataframe thead th {
-        text-align: right;
-    }
-</style>
 
 |     | zip   | concept_open |
 |-----|-------|--------------|
@@ -1153,7 +957,6 @@ concept_open.head()
 | 3   | 08012 | 2            |
 | 4   | 08021 | 3            |
 
-</div>
 
 I need one table that holds everything used to score each ZIP. I add
 each ZIP’s count of open Mexican restaurants to the ZIP table (via a
@@ -1212,18 +1015,6 @@ top10[["zip", "total_score", "population", "concept_open",
        "share_closed", "median_rent", "median_income"]]
 ```
 
-<div>
-<style scoped>
-    .dataframe tbody tr th:only-of-type {
-        vertical-align: middle;
-    }
-&#10;    .dataframe tbody tr th {
-        vertical-align: top;
-    }
-&#10;    .dataframe thead th {
-        text-align: right;
-    }
-</style>
 
 |  | zip | total_score | population | concept_open | share_closed | median_rent | median_income |
 |----|----|----|----|----|----|----|----|
@@ -1238,7 +1029,6 @@ top10[["zip", "total_score", "population", "concept_open",
 | 171 | 19141 | 0.846925 | 34239.0 | 1.0 | 0.185185 | 956.0 | 37053.0 |
 | 68 | 19120 | 0.841578 | 71360.0 | 4.0 | 0.204545 | 1132.0 | 46505.0 |
 
-</div>
 
 ## Step 7: Recommendation
 
